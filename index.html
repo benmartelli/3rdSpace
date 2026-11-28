@@ -17,39 +17,49 @@
   <a class="messages-link" href="messages.html">View Messages</a>
 
   <script>
-    async function loadEventsFromRss() {
+    const API_BASE_URL = window.location.hostname === 'localhost'
+      ? 'http://localhost:5242'
+      : 'https://fdikrhevv2.execute-api.ap-southeast-2.amazonaws.com/prod';
+
+    function formatEventDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return new Intl.DateTimeFormat('en-NZ', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      }).format(date);
+    }
+
+    async function loadEvents() {
+      const list = document.getElementById('eventsList');
       try {
-        const response = await fetch('rss.xml');
-        if (!response.ok) throw new Error('Unable to load RSS');
+        const response = await fetch(`${API_BASE_URL}/api/dates`);
+        if (!response.ok) throw new Error('Unable to load dates');
 
-        const xmlText = await response.text();
-        const parser = new DOMParser();
-        const xml = parser.parseFromString(xmlText, 'application/xml');
-        const items = Array.from(xml.querySelectorAll('channel > item')).reverse();
-        const list = document.getElementById('eventsList');
-
+        const items = await response.json();
         if (items.length === 0) {
-          list.innerHTML = '<li>No events found in RSS.</li>';
+          list.innerHTML = '<li>No upcoming events found.</li>';
           return;
         }
 
         list.innerHTML = items.map(item => {
-          const title = item.querySelector('title')?.textContent?.trim() || 'Untitled event';
-          const description = item.querySelector('description')?.textContent?.trim() || title;
-          return `<li><strong${item.querySelector('title')?.id === 'thisweek' ? ' id="thisweek"' : ''}>${title}</strong>: ${description}</li>`;
+          const details = [item.time, item.location, item.description]
+            .map(value => value?.trim())
+            .filter(Boolean)
+            .join(', ');
+          return `<li><strong>${formatEventDate(item.date)}</strong>${details ? `: ${details}` : ''}</li>`;
         }).join('');
+
+        document.querySelector('a[href="rss.xml"]')
+          ?.setAttribute('href', `${API_BASE_URL}/rss.xml`);
       } catch (error) {
-        const list = document.getElementById('eventsList');
-        if (window.location.protocol === 'file:') {
-          list.innerHTML = '<li>Cannot load RSS from file://. Run a local server and open the page via http://localhost.</li>';
-        } else {
-          list.innerHTML = '<li>Error loading events.</li>';
-        }
+        list.innerHTML = '<li>Error loading events.</li>';
         console.error(error);
       }
     }
 
-    loadEventsFromRss();
+    loadEvents();
   </script>
 </body>
 </html>

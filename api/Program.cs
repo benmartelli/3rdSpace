@@ -18,6 +18,8 @@ else
     builder.Services.AddSingleton<IMessageStore, LocalMessageStore>();
 }
 
+builder.Services.AddSingleton<IDateStore, DynamoDbDateStore>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("MessagesSite", policy => policy
