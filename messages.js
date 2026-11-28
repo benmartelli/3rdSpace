@@ -89,9 +89,6 @@ async function loadMessages(page = 1) {
           <p class="message-author">${escapeHtml(message.author || 'Anonymous')}</p>
           <p class="message-text">${escapeHtml(message.text)}</p>
           <time datetime="${message.createdAt}">${new Date(message.createdAt).toLocaleString()}</time>
-          <div class="message-controls">
-            <button type="button" class="edit-message">Edit</button>
-          </div>
         </article>
       `).join('');
     }
@@ -106,27 +103,6 @@ async function loadMessages(page = 1) {
       button.addEventListener('click', () => loadMessages(pageNumber));
       pagination.appendChild(button);
     }
-
-    document.querySelectorAll('.edit-message').forEach(button => {
-      button.addEventListener('click', async () => {
-        const card = button.closest('.message-card');
-        const id = card.getAttribute('data-message-id');
-        const text = card.querySelector('.message-text').textContent;
-        const author = card.querySelector('.message-author').textContent;
-
-        const newText = prompt('Edit your message:', text);
-        const newAuthor = prompt('Edit your name:', author);
-
-        if (newText !== null && newAuthor !== null) {
-          try {
-            await storage.update(id, newText, newAuthor);
-            await loadMessages(currentPage);
-          } catch (error) {
-            alert(error.message);
-          }
-        }
-      });
-    });
   } catch (error) {
     list.textContent = 'Could not load messages. Is the API running?';
     console.error(error);
