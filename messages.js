@@ -12,6 +12,10 @@ class MessageStorageStrategy {
   async send(_text) {
     throw new Error('send must be implemented');
   }
+
+  async update(_id, _text, _author) {
+    throw new Error('update must be implemented');
+  }
 }
 
 class LocalStorageMessageStrategy extends MessageStorageStrategy {
@@ -41,6 +45,25 @@ class LocalStorageMessageStrategy extends MessageStorageStrategy {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([message, ...cached].slice(0, 500)));
     return message;
   }
+
+  async update(id, text, author) {
+    const response = await fetch(`${API_BASE_URL}/api/messages/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, author: author || null })
+    });
+
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      throw new Error(problem?.detail || 'Unable to update message');
+    }
+
+    const updatedMessage = await response.json();
+    const cached = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+    const newCached = cached.map(message => message.id === updatedMessage.id ? updatedMessage : message);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newCached));
+    return updatedMessage;
+  }
 }
 
 const storage = new LocalStorageMessageStrategy();
@@ -62,10 +85,13 @@ async function loadMessages(page = 1) {
       list.innerHTML = '<p class="empty-state">No messages yet.</p>';
     } else {
       list.innerHTML = data.items.map(message => `
-        <article class="message-card">
+        <article class="message-card" data-message-id="${message.id}">
           <p class="message-author">${escapeHtml(message.author || 'Anonymous')}</p>
-          <p>${escapeHtml(message.text)}</p>
+          <p class="message-text">${escapeHtml(message.text)}</p>
           <time datetime="${message.createdAt}">${new Date(message.createdAt).toLocaleString()}</time>
+          <div class="message-controls">
+            <button type="button" class="edit-message">Edit</button>
+          </div>
         </article>
       `).join('');
     }
@@ -80,6 +106,27 @@ async function loadMessages(page = 1) {
       button.addEventListener('click', () => loadMessages(pageNumber));
       pagination.appendChild(button);
     }
+
+    document.querySelectorAll('.edit-message').forEach(button => {
+      button.addEventListener('click', async () => {
+        const card = button.closest('.message-card');
+        const id = card.getAttribute('data-message-id');
+        const text = card.querySelector('.message-text').textContent;
+        const author = card.querySelector('.message-author').textContent;
+
+        const newText = prompt('Edit your message:', text);
+        const newAuthor = prompt('Edit your name:', author);
+
+        if (newText !== null && newAuthor !== null) {
+          try {
+            await storage.update(id, newText, newAuthor);
+            await loadMessages(currentPage);
+          } catch (error) {
+            alert(error.message);
+          }
+        }
+      });
+    });
   } catch (error) {
     list.textContent = 'Could not load messages. Is the API running?';
     console.error(error);

@@ -102,4 +102,62 @@ public sealed class DynamoDbMessageStore : IMessageStore
 
         return messages;
     }
+
+    public async Task<MessageItem?> UpdateAsync(string id, string text, string? author, CancellationToken cancellationToken)
+    {
+        var getRequest = new GetItemRequest
+        {
+            TableName = _tableName,
+            Key = new Dictionary<string, AttributeValue>
+            {
+                ["id"] = new() { S = id }
+            }
+        };
+
+        var getResponse = await _client.GetItemAsync(getRequest, cancellationToken);
+        if (getResponse.Item is null || getResponse.Item.Count == 0)
+        {
+            return null;
+        }
+
+        var normalizedAuthor = string.IsNullOrWhiteSpace(author) ? "Anonymous" : author.Trim();
+        var updateRequest = new UpdateItemRequest
+        {
+            TableName = _tableName,
+            Key = new Dictionary<string, AttributeValue>
+            {
+                ["id"] = new() { S = id }
+            },
+            UpdateExpression = "SET #text = :text, #author = :author",
+            ExpressionAttributeNames = new Dictionary<string, string>
+            {
+                ["#text"] = "text",
+                ["#author"] = "author"
+            },
+            ExpressionAttributeValues = new Dictionary<string, AttributeValue>
+            {
+                [":text"] = new() { S = text.Trim() },
+                [":author"] = new() { S = normalizedAuthor }
+            },
+            ConditionExpression = "attribute_exists(id)",
+            ReturnValues = ReturnValue.ALL_NEW
+        };
+
+        var response = await _client.UpdateItemAsync(updateRequest, cancellationToken);
+        var item = response.Attributes;
+        var createdAt = DateTimeOffset.MinValue;
+
+        if (item.TryGetValue("createdAt", out var createdValue)
+            && !string.IsNullOrEmpty(createdValue?.S)
+            && DateTimeOffset.TryParse(createdValue.S, out var parsedCreatedAt))
+        {
+            createdAt = parsedCreatedAt;
+        }
+
+        return new MessageItem(
+            id,
+            item.TryGetValue("text", out var textValue) ? textValue.S : text.Trim(),
+            createdAt,
+            item.TryGetValue("author", out var authorValue) ? authorValue.S : normalizedAuthor);
+    }
 }

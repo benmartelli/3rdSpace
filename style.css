@@ -161,6 +161,17 @@ body.messages-page {
   opacity: 0.7;
 }
 
+.message-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.message-controls button {
+  padding: 8px 16px;
+  font-size: 0.95rem;
+}
+
 .pagination {
   display: flex;
   flex-wrap: wrap;

@@ -53,6 +53,36 @@ public sealed class LocalMessageStore : IMessageStore
         }
     }
 
+    public async Task<MessageItem?> UpdateAsync(string id, string text, string? author, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var messages = await ReadAsync(cancellationToken);
+            var index = messages.FindIndex(message => message.Id == id);
+            if (index < 0)
+            {
+                return null;
+            }
+
+            var existing = messages[index];
+            var normalizedAuthor = string.IsNullOrWhiteSpace(author) ? "Anonymous" : author.Trim();
+            var updated = existing with
+            {
+                Text = text.Trim(),
+                Author = normalizedAuthor
+            };
+
+            messages[index] = updated;
+            await WriteAsync(messages, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<List<MessageItem>> ReadAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(_filePath))

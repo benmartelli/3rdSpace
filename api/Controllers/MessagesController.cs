@@ -71,4 +71,45 @@ public sealed class MessagesController(IMessageStore store) : ControllerBase
             });
         }
     }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType<MessageItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MessageItem>> Update(
+        [FromRoute] string id,
+        [FromBody] UpdateMessageRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Text))
+        {
+            return BadRequest(new { detail = "Message text is required." });
+        }
+
+        if (request.Text.Trim().Length > 500)
+        {
+            return BadRequest(new { detail = "Message text cannot exceed 500 characters." });
+        }
+
+        if (request.Author?.Trim().Length > 100)
+        {
+            return BadRequest(new { detail = "Author cannot exceed 100 characters." });
+        }
+
+        try
+        {
+            var message = await store.UpdateAsync(id, request.Text, request.Author, cancellationToken);
+            return message is null
+                ? NotFound(new { detail = "Message not found." })
+                : Ok(message);
+        }
+        catch (AmazonDynamoDBException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                detail = "The message database is unavailable.",
+                error = exception.ErrorCode
+            });
+        }
+    }
 }
