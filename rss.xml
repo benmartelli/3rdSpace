@@ -74,7 +74,11 @@
     <description>1-5pm, Cityside Church</description>
   </item>
   <item>
-    <title id="thisweek">Sunday 20th December</title>
+    <title>Sunday 20th December</title>
+    <description>1-5pm, Cityside Church</description>
+  </item>
+  <item>
+    <title id="thisweek">Sunday 27th December</title>
     <description>1-5pm, Cityside Church</description>
   </item>
 </channel>
